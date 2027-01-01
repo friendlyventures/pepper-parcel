@@ -1,0 +1,19 @@
+[Unit]
+Description=Pepper Parcel
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.pepper-parcel
+EnvironmentFile=%h/.pepper-parcel/bot.env
+ExecStart=%h/.local/bin/pepper-parcel
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

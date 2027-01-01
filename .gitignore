@@ -1,0 +1,19 @@
+# Worker state, local credentials and build products
+*.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.lock.tmp
+**/.pepper-parcel/
+/secrets/
+/data/
+/state/
+.parcel*
+parcels.json*
+/build/
+/parcel
+/transport/target/
+__pycache__/
+.DS_Store
