@@ -33,13 +33,13 @@ Use macOS or Linux with Go 1.26+, current stable Rust and Cargo, a C compiler, M
 1. Clone and build from a reviewed release.
 
    ```sh
-   git clone --branch v1.0.1 https://github.com/friendlyventures/pepper-parcel.git
+   git clone --branch v1.0.2 https://github.com/friendlyventures/pepper-parcel.git
    cd pepper-parcel
    make check
    make build
    ```
 
-2. Open **Manage node → Bots → New bot**. Name the bot **Parcel**, choose [the bundled portrait](assets/avatar.jpg), enable **Direct messages** and **Owner alerts**, and leave groups and additional assignments off. Keep the chat available. This bot needs direct messages to start a watch.
+2. Open **Manage node → Bots → New bot**. Name the bot **Parcel**, choose [the bundled portrait](assets/avatar.jpg) for the new bot, enable **Direct messages** and **Owner alerts**, and leave groups and additional assignments off. Keep the chat available. This bot needs direct messages to start a watch.
 3. Run the setup helper in a private terminal. Supply the hosting node ID, bot ID and bot token from the deployment details. The token is hidden. Leave custom relays blank unless you operate your own.
 
    ```sh
