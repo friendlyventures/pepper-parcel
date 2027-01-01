@@ -16,6 +16,8 @@ Send `1Z8A3V620349273456` to Parcel in a private chat. The card moves from In tr
 - **Stop tracking** ends one watch after confirmation. Send **/stop-all** to end all your active watches and pending requests immediately, even if a card has left the visible history.
 - **Help** shows a short example for the configured mode.
 
+While Parcel prepares a reply, Pepper can show a typing indicator in your private chat. Quick replies may arrive before you see it. Card taps and background checks stay silent.
+
 ## Setup
 
 Use Pepper Node **1.1.17 or later** with clients that support direct cards. The worker checks for `ui.direct.v1` at startup. Run one worker per bot. Each assigned person gets a private chat shared across their own devices.
@@ -33,7 +35,7 @@ Use macOS or Linux with Go 1.26+, current stable Rust and Cargo, a C compiler, M
 1. Clone and build from a reviewed release.
 
    ```sh
-   git clone --branch v1.0.2 https://github.com/friendlyventures/pepper-parcel.git
+   git clone --branch v1.0.3 https://github.com/friendlyventures/pepper-parcel.git
    cd pepper-parcel
    make check
    make build

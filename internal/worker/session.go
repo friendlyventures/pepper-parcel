@@ -32,6 +32,7 @@ var (
 // returns. Next retains each request until Receipt, including across restarts.
 type Handler interface {
 	Start(botID string, accounts []wire.Account) error
+	FreshDM(wire.Frame) bool
 	Event(context.Context, wire.Frame) error
 	Poll(context.Context) error
 	Next() *wire.Frame
@@ -149,6 +150,7 @@ func session(parent context.Context, c net.Conn, cfg Config, h Handler) error {
 			return errors.New("Pepper node lacks required capability: " + cap)
 		}
 	}
+	activity := slices.Contains(ready.Caps, "delivery") && slices.Contains(ready.Caps, "typing")
 	snapshot, err := receiveAuthenticated(rd)
 	if err != nil {
 		return err
@@ -200,7 +202,11 @@ func session(parent context.Context, c net.Conn, cfg Config, h Handler) error {
 					waiting = *next
 				} else if pending.Type != "" {
 					if pending.Target != "" && active(snapshot.Accounts, pending.Target) {
-						if err := h.Event(ctx, pending); err != nil {
+						if activity && pending.Kind == "dm" && pending.Text != "" && h.FreshDM(pending) {
+							if err := answer(ctx, c, input, h, cfg.bot, &snapshot, pending, 3*time.Second); err != nil {
+								return err
+							}
+						} else if err := h.Event(ctx, pending); err != nil {
 							return err
 						}
 					}

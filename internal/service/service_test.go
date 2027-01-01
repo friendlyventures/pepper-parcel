@@ -189,3 +189,23 @@ func TestConsentAndUncertainSubmission(t *testing.T) {
 		t.Fatal("retried uncertain submission")
 	}
 }
+
+func TestFreshDMRequiresCurrentGrantAndUncommittedEvent(t *testing.T) {
+	now := time.Now()
+	dir := t.TempDir()
+	s := open(t, dir, "demo", &now)
+	f := dm(alice, "request", "help")
+	wrong := f
+	wrong.Target = ben.Target
+	if s.FreshDM(wrong) || s.FreshDM(tap(alice, "id", "mute", 1)) || !s.FreshDM(f) {
+		t.Fatal("bad activity eligibility")
+	}
+	check(t, s.Event(t.Context(), f))
+	if s.FreshDM(f) {
+		t.Fatal("activity on redelivery")
+	}
+	check(t, s.Start("bot", []wire.Account{ben}))
+	if s.FreshDM(dm(alice, "new", "help")) {
+		t.Fatal("activity after removal")
+	}
+}

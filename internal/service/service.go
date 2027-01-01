@@ -66,6 +66,14 @@ func interval(code string) time.Duration {
 	return 30 * time.Minute
 }
 
+// FreshDM suppresses activity when reconnecting to an already committed answer.
+func (s *Service) FreshDM(f wire.Frame) bool {
+	a, ok := s.accounts[f.Sender]
+	p := s.state.People[f.Sender]
+	return ok && p != nil && f.Kind == "dm" && f.Type == "event" && f.Event != "" && f.Destination == "" &&
+		f.Target == a.Target && f.Owner == a.Owner && p.LastDM != f.Event && p.LastAction != f.Event
+}
+
 // Reconnecting can serve a new DM before replaying the last action, or
 // vice versa. Remember the head of each queue independently.
 func (s *Service) Event(ctx context.Context, f wire.Frame) error {

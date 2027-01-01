@@ -23,6 +23,7 @@ func (r *recorder) Start(_ string, accounts []wire.Account) error {
 	}
 	return nil
 }
+func (r *recorder) FreshDM(f wire.Frame) bool { return len(r.events) == 0 }
 func (r *recorder) Event(_ context.Context, f wire.Frame) error {
 	r.events = append(r.events, f.Event)
 	r.card = &wire.Frame{Type: "ui", Request: f.Event, Target: f.Target}

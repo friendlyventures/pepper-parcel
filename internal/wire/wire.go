@@ -9,6 +9,7 @@ type Account struct {
 	Owner  bool   `json:"owner"`
 }
 type Frame struct {
+	Active      *bool             `json:"active,omitempty"`
 	Accounts    []Account         `json:"accounts,omitempty"`
 	Type        string            `json:"type"`
 	Bot         string            `json:"botId,omitempty"`
