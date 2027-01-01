@@ -22,6 +22,16 @@ type Request struct {
 	Code, Carrier string
 }
 
+// These fictional examples are always simulated, including on live workers.
+const (
+	SampleDelivery = "1Z8A3V620349273456"
+	SampleDelay    = "1Z8A3V620349274321"
+)
+
+func IsSample(code string) bool {
+	return code == SampleDelivery || code == SampleDelay
+}
+
 // Snapshot excludes addresses, signatures, tracking pages, scan messages,
 // and all other raw provider data. Code and ID are private to this account.
 type Snapshot struct {
@@ -98,9 +108,6 @@ func Parse(text string) (Request, error) {
 	if len(fields) == 0 {
 		return Request{}, ErrInvalid
 	}
-	if len(fields) == 1 && strings.EqualFold(fields[0], "demo") {
-		return Request{Code: "DEMO123456"}, nil
-	}
 
 	var carrier string
 	if label, number, found := strings.Cut(fields[0], ":"); found && number != "" {
@@ -128,7 +135,14 @@ func Parse(text string) (Request, error) {
 		}
 		return Request{}, ErrInvalid
 	}
-	return Request{Code: strings.ToUpper(code), Carrier: carrier}, nil
+	code = strings.ToUpper(code)
+	if IsSample(code) {
+		if carrier != "" && carrier != "UPS" {
+			return Request{}, ErrCarrier
+		}
+		carrier = "UPS"
+	}
+	return Request{Code: code, Carrier: carrier}, nil
 }
 
 // Create registers a package only with an explicitly configured provider.
@@ -136,7 +150,7 @@ func (c *Client) Create(ctx context.Context, req Request) (Snapshot, error) {
 	if !validCode(req.Code) || strings.ToUpper(req.Code) != req.Code || req.Carrier != "" && carrierName(req.Carrier) != req.Carrier {
 		return Snapshot{}, ErrInvalid
 	}
-	if c.mode == "demo" {
+	if c.mode == "demo" || IsSample(req.Code) {
 		return demo(req.Code, 0)
 	}
 	if strings.HasPrefix(req.Code, "DEMO") {
@@ -167,7 +181,7 @@ func (c *Client) Refresh(ctx context.Context, prev Snapshot) (Snapshot, error) {
 	if prev.Terminal() {
 		return prev, nil
 	}
-	if c.mode == "demo" {
+	if c.mode == "demo" || IsSample(prev.Code) {
 		return demo(prev.Code, prev.Step+1)
 	}
 	if !trackerID.MatchString(prev.ID) || !validCode(prev.Code) || (c.mode == "test") != testCode(prev.Code) {
@@ -181,15 +195,15 @@ func (c *Client) Refresh(ctx context.Context, prev Snapshot) (Snapshot, error) {
 }
 
 func demo(code string, step int) (Snapshot, error) {
-	if code != "DEMO123456" && code != "DEMO654321" {
+	if !IsSample(code) {
 		return Snapshot{}, ErrInvalid
 	}
 	s := Snapshot{
-		ID: "demo_" + code, Code: code, Carrier: "Demo Post", Status: "in_transit",
+		ID: "demo_" + code, Code: code, Carrier: "UPS (sample)", Status: "in_transit",
 		ETA: "2027-01-08", Location: "Tacoma, WA", Step: step,
 		UpdatedAt: time.Date(2027, 1, 6, 14, 0, 0, 0, time.UTC),
 	}
-	if code == "DEMO654321" {
+	if code == SampleDelay {
 		if step == 1 {
 			s.Detail = "weather_delay"
 			s.UpdatedAt = time.Date(2027, 1, 7, 16, 0, 0, 0, time.UTC)

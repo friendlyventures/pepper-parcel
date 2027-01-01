@@ -52,15 +52,15 @@ func (s *Service) help(sender, id string) {
 	text := "Send one tracking number. Include a carrier before it if you know it, for example UPS. You can review it before sharing it with EasyPost."
 	switch s.state.Mode {
 	case "demo":
-		text = "Send DEMO for a simulated trip or DEMO654321 for a weather delay. No carrier is contacted."
+		text = "Send " + tracking.SampleDelivery + " for a simulated delivery or " + tracking.SampleDelay + " for a weather delay. No carrier is contacted."
 	case "test":
 		text = "Send USPS EZ3000000003 to try an EasyPost test status. Test shipments do not move."
 	}
 	s.info(sender, id, "Track a parcel", text+" Send /stop-all to end all your watches.")
 }
 
-func (s *Service) interval() time.Duration {
-	if s.state.Mode == "demo" {
+func interval(code string) time.Duration {
+	if tracking.IsSample(code) {
 		return 15 * time.Second
 	}
 	return 30 * time.Minute
@@ -125,7 +125,7 @@ func (s *Service) message(ctx context.Context, p *person, f wire.Frame) {
 	now := s.now()
 	item := &parcel{Request: req, Created: now}
 	p.Parcels[id] = item
-	if s.state.Mode == "live" {
+	if s.state.Mode == "live" && !tracking.IsSample(req.Code) {
 		item.Due = now.Add(consentWindow)
 		s.queue(f.Sender, id, card.Consent(id, tracking.Mask(req.Code), req.Carrier), false)
 		return
@@ -136,7 +136,7 @@ func (s *Service) message(ctx context.Context, p *person, f wire.Frame) {
 func (s *Service) create(ctx context.Context, sender, id string, item *parcel) {
 	p := s.state.People[sender]
 	now := s.now()
-	if s.state.Mode != "demo" {
+	if s.state.Mode != "demo" && !tracking.IsSample(item.Request.Code) {
 		p.Attempts = slices.DeleteFunc(p.Attempts, func(t time.Time) bool { return !t.After(now.Add(-24 * time.Hour)) })
 		if len(p.Attempts) >= maxDaily {
 			delete(p.Parcels, id)
@@ -214,8 +214,8 @@ func (s *Service) action(ctx context.Context, p *person, f wire.Frame) error {
 func (s *Service) update(sender, id string, item *parcel, scan tracking.Snapshot, notify bool) {
 	item.Scan = scan
 	item.Failures = 0
-	item.Due = s.now().Add(s.interval())
-	if s.state.Mode == "test" {
+	item.Due = s.now().Add(interval(scan.Code))
+	if s.state.Mode == "test" && !tracking.IsSample(scan.Code) {
 		s.queue(sender, id, card.RenderTest(id, scan), false)
 		delete(s.state.People[sender].Parcels, id)
 		return
@@ -270,7 +270,7 @@ func (s *Service) Poll(ctx context.Context) error {
 			item.Due = now.Add(min(5*time.Minute<<min(6, item.Failures-1), 4*time.Hour))
 		}
 	} else if scan.ID != old.ID || scan.Code != old.Code || scan.UpdatedAt.Before(old.UpdatedAt) || scan == old {
-		item.Due = now.Add(s.interval())
+		item.Due = now.Add(interval(old.Code))
 		item.Failures = 0
 	} else {
 		milestone := scan.Status != old.Status || (scan.ETA != "" && scan.ETA != old.ETA) || (scan.Detail != old.Detail && scan.Detail != "" && scan.Detail != "label_created")

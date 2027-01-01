@@ -14,8 +14,8 @@ import (
 func TestParseOnePackage(t *testing.T) {
 	for text, want := range map[string]Request{
 		"UPS 1Z 000 AA0 00 0000 0000":              {"1Z000AA00000000000", "UPS"},
-		" demo ":                                   {"DEMO123456", ""},
-		"DEMO654321":                               {"DEMO654321", ""},
+		" /track ups 1z 8A3 V62 03 4927 3456 ":     {SampleDelivery, "UPS"},
+		SampleDelay:                                {SampleDelay, "UPS"},
 		"1z0000000000000000":                       {"1Z0000000000000000", ""},
 		"track UPS:1z0000000000000000":             {"1Z0000000000000000", "UPS"},
 		"/track Canada Post: #0000 0000 0000 0000": {"0000000000000000", "CanadaPost"},
@@ -26,7 +26,7 @@ func TestParseOnePackage(t *testing.T) {
 			t.Errorf("%q: got %+v %v", text, got, err)
 		}
 	}
-	for _, text := range []string{"", "track", "/track 🍎", "https://example.org/p/0000000000", "help me find 0000000000", "0000000000 0000000000", "USPS 0000000000\n0000000000", "UPS 0000000000 &ignore", "UNKNOWN 0000000000", "user@example.org", "📦0000000000"} {
+	for _, text := range []string{"", "demo", "track", "/track 🍎", "https://example.org/p/0000000000", "help me find 0000000000", "0000000000 0000000000", "USPS 0000000000\n0000000000", "UPS 0000000000 &ignore", "UNKNOWN 0000000000", "user@example.org", "📦0000000000"} {
 		if _, err := Parse(text); err == nil {
 			t.Errorf("unexpectedly parsed %q", text)
 		}
@@ -41,7 +41,7 @@ func TestDemoLocalProgressAndTermination(t *testing.T) {
 	if _, err = c.Create(t.Context(), Request{Code: "0000000000"}); err != ErrInvalid {
 		t.Fatal("demo accepted arbitrary code")
 	}
-	s, err := c.Create(t.Context(), Request{Code: "DEMO654321"})
+	s, err := c.Create(t.Context(), Request{Code: SampleDelay})
 	if err != nil || s.Status != "in_transit" || s.ETA != "2027-01-08" || Mask(s.Code) != "•••• 4321" {
 		t.Fatalf("%+v %v", s, err)
 	}
@@ -63,6 +63,29 @@ func TestDemoLocalProgressAndTermination(t *testing.T) {
 }
 
 type transport func(*http.Request) (*http.Response, error)
+
+func TestSamplesNeverReachProvider(t *testing.T) {
+	for mode, key := range map[string]string{"live": "EZAK-fixture", "test": "EZTK-fixture"} {
+		c, err := New(mode, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.http.Transport = transport(func(*http.Request) (*http.Response, error) {
+			t.Fatal("fictional shipment reached the provider")
+			return nil, ErrInvalid
+		})
+		for _, code := range []string{SampleDelivery, SampleDelay} {
+			scan, err := c.Create(t.Context(), Request{Code: code})
+			if err != nil || scan.Carrier != "UPS (sample)" {
+				t.Fatalf("expected local shipment: %+v %v", scan, err)
+			}
+			scan.ID = "trk_existing"
+			if next, err := c.Refresh(t.Context(), scan); err != nil || next.Step != 1 {
+				t.Fatalf("expected local update: %+v %v", next, err)
+			}
+		}
+	}
+}
 
 func (rt transport) RoundTrip(req *http.Request) (*http.Response, error) { return rt(req) }
 func reply(status int, body string) *http.Response {

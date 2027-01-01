@@ -47,7 +47,7 @@ func tap(a wire.Account, id, action string, rev int64) wire.Frame {
 func receive(t *testing.T, s *Service, a wire.Account, rev int64, notify bool) string {
 	t.Helper()
 	f := s.Next()
-	if f == nil || f.Target != a.Target || f.Notify == nil || *f.Notify != notify || strings.Contains(string(f.View), "DEMO123456") {
+	if f == nil || f.Target != a.Target || f.Notify == nil || *f.Notify != notify || strings.Contains(string(f.View), tracking.SampleDelivery) {
 		t.Fatal("missing, misrouted or unmasked card")
 	}
 	var v struct{ ID string }
@@ -64,7 +64,7 @@ func TestRestartAndPrivateMilestones(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir, "demo", &now)
 	ctx := t.Context()
-	msg := dm(alice, "first", "DEMO")
+	msg := dm(alice, "first", tracking.SampleDelivery)
 	check(t, s.Event(ctx, msg))
 	pending := s.Next()
 	s = open(t, dir, "demo", &now)
@@ -79,7 +79,7 @@ func TestRestartAndPrivateMilestones(t *testing.T) {
 	check(t, s.Event(ctx, tap(alice, aid, "mute", 1)))
 	receive(t, s, alice, 2, false)
 	now = now.Add(time.Second)
-	check(t, s.Event(ctx, dm(ben, "second", "DEMO")))
+	check(t, s.Event(ctx, dm(ben, "second", tracking.SampleDelivery)))
 	bid := receive(t, s, ben, 1, false)
 	check(t, s.Event(ctx, tap(ben, aid, "stop", 1)))
 	if s.Next() != nil {
@@ -108,7 +108,7 @@ func TestRevocationAndStopDuringRefresh(t *testing.T) {
 	now := time.Now()
 	s := open(t, t.TempDir(), "demo", &now)
 	ctx := t.Context()
-	check(t, s.Event(ctx, dm(alice, "first", "DEMO")))
+	check(t, s.Event(ctx, dm(alice, "first", tracking.SampleDelivery)))
 	id := receive(t, s, alice, 1, false)
 	now = now.Add(16 * time.Second)
 	check(t, s.Poll(ctx))
@@ -118,15 +118,33 @@ func TestRevocationAndStopDuringRefresh(t *testing.T) {
 	if len(s.state.People["a"].Parcels) != 0 {
 		t.Fatal("accepted stop lost to refresh")
 	}
-	check(t, s.Event(ctx, dm(ben, "second", "DEMO")))
+	check(t, s.Event(ctx, dm(ben, "second", tracking.SampleDelivery)))
 	newGrant := ben
 	newGrant.Target = "cnp_" + strings.Repeat("f", 32)
 	check(t, s.Start("bot", []wire.Account{alice, newGrant}))
-	check(t, s.Event(ctx, dm(ben, "stale", "DEMO")))
+	check(t, s.Event(ctx, dm(ben, "stale", tracking.SampleDelivery)))
 	data, err := os.ReadFile(s.path)
 	check(t, err)
-	if s.Next() != nil || strings.Contains(string(data), "DEMO123456") {
+	if s.Next() != nil || strings.Contains(string(data), tracking.SampleDelivery) {
 		t.Fatal("old grant leaked")
+	}
+}
+
+func TestLiveSampleUsesLocalSchedule(t *testing.T) {
+	now := time.Now()
+	s := open(t, t.TempDir(), "live", &now)
+	ctx := t.Context()
+	check(t, s.Event(ctx, dm(alice, "sample", tracking.SampleDelivery)))
+	id := receive(t, s, alice, 1, false)
+	check(t, s.Event(ctx, dm(alice, "again", "UPS 1Z 8A3 V62 03 4927 3456")))
+	if !strings.Contains(string(s.Next().View), "Already on your list") {
+		t.Fatal("carrier-qualified sample started a duplicate")
+	}
+	receive(t, s, alice, 1, false)
+	now = now.Add(16 * time.Second)
+	check(t, s.Poll(ctx))
+	if receive(t, s, alice, 2, true) != id || len(s.state.People[alice.Sender].Attempts) != 0 {
+		t.Fatal("sample used live tracking or lost its card")
 	}
 }
 

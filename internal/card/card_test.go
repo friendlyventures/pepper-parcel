@@ -11,7 +11,7 @@ import (
 
 func TestPrivateShipment(t *testing.T) {
 	s := tracking.Snapshot{
-		ID: "provider-id", Carrier: "Demo Post", Code: "DEMO654321",
+		ID: "provider-id", Carrier: "UPS (sample)", Code: "1Z8A3V620349274321",
 		Status: "in_transit", Location: "Tacoma, WA", ETA: "2027-01-08",
 	}
 	const id = "pkg.example"

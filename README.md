@@ -10,7 +10,7 @@ Send a tracking number in a private chat. Parcel replies with an illustrated car
 
 ## Try it
 
-With the default demo worker running, send **DEMO** in a direct message. The card moves from In transit to Out for delivery and Delivered, about 15 seconds per step when idle. **DEMO654321** adds a weather delay. The demo uses fixed sample dates and never contacts a carrier. Messaging still requires a connection to Pepper.
+Send `1Z8A3V620349273456` to Parcel in a private chat. The card moves from In transit to Out for delivery and Delivered, about 15 seconds per step when idle. Send `1Z8A3V620349274321` to see a weather delay. Both fictional UPS-style numbers use fixed dates and stay local in every mode, even when live tracking is enabled. Parcel never sends them to EasyPost or UPS. Messaging still requires a connection to Pepper.
 
 - **Mute** keeps the card up to date without alerts for that shipment. **Unmute** resumes them. Chat and device preferences still apply.
 - **Stop tracking** ends one watch after confirmation. Send **/stop-all** to end all your active watches and pending requests immediately, even if a card has left the visible history.
@@ -24,7 +24,7 @@ Use Pepper Node **1.1.17 or later** with clients that support direct cards. The 
 
 Give your agent this repository and this prompt.
 
-> Install Parcel on my Pepper node in demo mode. Follow AGENTS.md. Use the latest stable tag, create an owner-only bot with the bundled avatar, and run it as a private service. Preserve existing registrations. Use my authorized private setup session or ask me for the missing access step without requesting secrets in chat. Verify its connection and show me how to try DEMO. Keep paid tracking off.
+> Install Parcel on my Pepper node in demo mode. Follow AGENTS.md. Use the latest stable tag, create an owner-only bot with the bundled avatar, and run it as a private service. Preserve existing registrations. Use my authorized private setup session or ask me for the missing access step without requesting secrets in chat. Verify its connection and show me how to try 1Z8A3V620349273456. Keep paid tracking off.
 
 ### By hand
 
@@ -33,7 +33,7 @@ Use macOS or Linux with Go 1.26+, current stable Rust and Cargo, a C compiler, M
 1. Clone and build from a reviewed release.
 
    ```sh
-   git clone --branch v1.0.0 https://github.com/friendlyventures/pepper-parcel.git
+   git clone --branch v1.0.1 https://github.com/friendlyventures/pepper-parcel.git
    cd pepper-parcel
    make check
    make build
@@ -47,7 +47,7 @@ Use macOS or Linux with Go 1.26+, current stable Rust and Cargo, a C compiler, M
    python3 scripts/worker.py run
    ```
 
-4. Check for `Parcel connected, mode=demo accounts=1`. Open Parcel in Pepper and send `DEMO`. To run unattended, see [Operations](OPERATIONS.md).
+4. Check for `Parcel connected, mode=demo accounts=1`. Open Parcel in Pepper and send `1Z8A3V620349273456`. To run unattended, see [Operations](OPERATIONS.md).
 
 To invite others, enable **Personal apps** and **Direct messages** and assign specific local contacts. Each person must message Parcel before a card can appear. Their watches, actions and alerts stay separate even when two people track the same number. Removing access discards that person's watches when the worker receives the new account list. Granting access again starts fresh.
 
@@ -57,11 +57,11 @@ Parcel supports [EasyPost Trackers](https://docs.easypost.com/docs/trackers). Th
 
 | Mode | Configuration for a fresh installation | What to send |
 | --- | --- | --- |
-| Demo | `python3 scripts/worker.py configure` | `DEMO` or `DEMO654321` |
+| Demo | `python3 scripts/worker.py configure` | `1Z8A3V620349273456` or `1Z8A3V620349274321` |
 | Provider test | `python3 scripts/worker.py configure --mode test` | `USPS EZ3000000003` for one [canned status](https://docs.easypost.com/guides/tracking-guide) |
 | Live | `python3 scripts/worker.py configure --mode live` | One number, optionally prefixed by the carrier |
 
-For test or live mode, enter the matching provider key in the hidden prompt. Parcel requires an `EZTK` prefix for test and `EZAK` for live as an extra guard. Test mode only accepts published USPS samples. Use a separate private state directory per mode. See [switching modes](OPERATIONS.md#switching-modes).
+For test or live mode, enter the matching provider key in the hidden prompt. Parcel requires an `EZTK` prefix for test and `EZAK` for live as an extra guard. Test mode only sends published USPS samples to EasyPost. Use a separate private state directory per mode. See [switching modes](OPERATIONS.md#switching-modes).
 
 In live mode send a number on its own, or use `/track UPS <number>`. Parcel asks for confirmation before sending the number and optional carrier to EasyPost. The prompt expires after ten minutes. If automatic detection is ambiguous, try an explicit carrier such as USPS, UPS, FedEx or Canada Post. See [accepted input](internal/tracking/tracking.go) for supported prefixes. Some carriers require their own credentials.
 
